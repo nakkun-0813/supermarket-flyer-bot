@@ -20,8 +20,9 @@ wheels/
 .installed.cfg
 *.egg
 
-# Virtual environments
+# Virtual environments & secrets
 .env
+.env.*
 .venv
 env/
 venv/
@@ -37,9 +38,7 @@ debug_images/
 .DS_Store
 Thumbs.db
 
-# ローカル専用の設定・テストファイル（Git追跡対象外）
-.env
-.env.*
+# ローカル専用の設定・一時ファイル（Git追跡対象外）
 *.local.json
 stores_local.json
-test_*.py
+scratch_*.py

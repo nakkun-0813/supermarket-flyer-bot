@@ -2,26 +2,52 @@ name: Daily Supermarket Flyer Bot
 
 on:
   schedule:
-    # 日本時間 8:17 (UTC 23:17) に毎日自動実行（UTC 0:00 の混雑回避）
-    - cron: '17 23 * * *'
+    # 日本時間 6:47 (UTC 21:47) に起動（GitHub Actions の定期実行遅延を見込んで早めに設定）
+    - cron: '47 21 * * *'
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: '通知を送信せず抽出プレビューのみ実行する'
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   run-flyer-bot:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
-          python-version: '3.11'
+          python-version: '3.12'
+          cache: 'pip'
 
-      - name: Install dependencies
+      - name: Install Python dependencies
         run: |
           pip install -r requirements.txt
-          playwright install --with-deps chromium
+
+      - name: Get Playwright version
+        id: pw-ver
+        run: |
+          echo "version=$(pip show playwright | awk '/^Version:/{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw-ver.outputs.version }}
+
+      - name: Install Playwright Chromium
+        run: |
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
+            playwright install-deps chromium
+          else
+            playwright install --with-deps chromium
+          fi
 
       - name: Run Flyer Extraction & Notification Pipeline
         env:
@@ -29,5 +55,6 @@ jobs:
           LINE_CHANNEL_ACCESS_TOKEN: ${{ secrets.LINE_CHANNEL_ACCESS_TOKEN }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
         run: |
           python run_pipeline.py
